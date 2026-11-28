@@ -1,0 +1,241 @@
+
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIRMAN WORLD</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:white;font-family:Arial,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:13px 22px;font-weight:bold}
+.orange{background:#ff7900;color:#111}
+header{background:#080808;border-bottom:2px solid #ff7900;padding:17px 5%;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:27px;font-weight:1000;color:#ff7900;letter-spacing:2px}
+main{max-width:1050px;margin:35px auto;padding:15px}
+.panel{background:#1b1b1b;border:1px solid #393939;border-radius:18px;padding:25px;margin-bottom:20px}
+h1{font-size:42px;margin:10px 0;color:#ff8500}
+h2{color:#ff8500}
+input{background:#101010;color:white;border:1px solid #555;padding:14px;border-radius:9px;width:100%;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.level{background:#252525;border:1px solid #444;border-radius:14px;padding:20px;text-align:center}
+.level button{margin-top:12px;width:100%}
+.hidden{display:none!important}
+#game{width:100%;background:#83c9ed;border-radius:12px;display:block;touch-action:none}
+.hud{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0}
+.hud span{background:#292929;padding:10px;border-radius:9px}
+.controls{display:flex;justify-content:center;gap:18px;margin:14px}
+.controls button{font-size:23px;min-width:75px;background:#ff7900}
+.small{color:#aaa;font-size:13px}
+footer{text-align:center;color:#777;padding:25px}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">⚡ BIRMAN WORLD</div>
+ <div id="userLabel">אורח</div>
+</header>
+
+<main>
+<section id="login" class="panel">
+ <h1>ברוכים הבאים!</h1>
+ <p>לעולם המשחקים של בירמן 🎮</p>
+ <p>בחרו שם שחקן כדי להתחיל:</p>
+ <input id="username" maxlength="18" placeholder="שם השחקן שלכם">
+ <button class="orange" onclick="loginPlayer()">כניסה למשחק</button>
+ <p class="small">ההתקדמות נשמרת במכשיר הזה.</p>
+</section>
+
+<section id="home" class="hidden">
+ <div class="panel">
+  <h1>העולם של בירמן</h1>
+  <p>הגיע הזמן לצאת להרפתקה!</p>
+  <div class="hud">
+   <span>👤 <b id="playerName"></b></span>
+   <span>🪙 מטבעות: <b id="totalCoins">0</b></span>
+   <span>🏆 שיא: <b id="best">0</b></span>
+  </div>
+  <button class="orange" onclick="showLevels()">שחק עכשיו!</button>
+  <button onclick="logout()">יציאה</button>
+ </div>
+ <div class="panel hidden" id="levels">
+  <h2>בחרו שלב</h2>
+  <div class="grid" id="levelGrid"></div>
+ </div>
+</section>
+
+<section id="playing" class="hidden">
+ <div class="panel">
+  <div class="hud">
+   <span>שלב: <b id="levelNumber">1</b></span>
+   <span>🪙 <b id="coins">0</b></span>
+   <span>🏆 <b id="score">0</b></span>
+   <button onclick="backHome()">תפריט</button>
+  </div>
+  <canvas id="game" width="900" height="430"></canvas>
+  <div class="controls">
+   <button id="left">◀</button>
+   <button id="jump">⬆ קפיצה</button>
+   <button id="right">▶</button>
+  </div>
+  <p class="small">מחשב: חצים או A ו-D לתנועה, רווח לקפיצה. בטלפון: השתמשו בכפתורים.</p>
+ </div>
+</section>
+
+<section id="won" class="panel hidden">
+ <h1>🏆 כל הכבוד!</h1>
+ <h2>סיימתם את השלב!</h2>
+ <p id="winText"></p>
+ <button class="orange" onclick="nextLevel()">השלב הבא</button>
+ <button onclick="backHome()">לתפריט</button>
+</section>
+</main>
+<footer>BIRMAN WORLD © 2026 | עולם המשחקים של בירמן</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+let user="",level=0,coins=0,score=0,gameOn=false,raf=0;
+let player={x:40,y:300,vx:0,vy:0,w:34,h:43,ground:false};
+let keys={left:false,right:false,jump:false};
+let platforms=[],items=[],enemies=[],goal=850;
+const levels=[
+ {name:"ההתחלה של בירמן",color:"#54a64b",plats:[[0,390,900,40],[180,310,140,18],[390,245,140,18],[620,320,130,18]],coins:[[220,270],[260,270],[430,205],[480,205],[680,280],[740,280]],end:850},
+ {name:"עיר בירמן",color:"#555b85",plats:[[0,390,900,40],[130,315,120,18],[310,260,120,18],[500,310,120,18],[700,240,120,18]],coins:[[160,275],[200,275],[340,220],[390,220],[530,270],[740,200]],end:850},
+ {name:"אתגר המטבעות",color:"#b66a28",plats:[[0,390,900,40],[100,320,100,18],[260,270,100,18],[420,210,110,18],[600,280,100,18],[750,210,100,18]],coins:[[130,280],[290,230],[450,170],[490,170],[630,240],[780,170],[830,170]],end:850}
+];
+function getData(){return JSON.parse(localStorage.getItem("birman_"+user)||'{"coins":0,"best":0,"unlocked":1}')}
+function saveData(d){localStorage.setItem("birman_"+user,JSON.stringify(d))}
+function loginPlayer(){
+ let n=$("username").value.trim();
+ if(n.length<2){alert("צריך לפחות שתי אותיות בשם השחקן");return}
+ user=n;
+ $("login").classList.add("hidden");
+ $("home").classList.remove("hidden");
+ $("userLabel").textContent="שלום, "+user;
+ $("playerName").textContent=user;
+ updateStats();showLevels();
+}
+function updateStats(){
+ let d=getData();
+ $("totalCoins").textContent=d.coins;
+ $("best").textContent=d.best;
+}
+function showLevels(){
+ $("levels").classList.remove("hidden");
+ let d=getData();
+ $("levelGrid").innerHTML="";
+ levels.forEach((l,i)=>{
+ let unlocked=i<d.unlocked;
+ let card=document.createElement("div");
+ card.className="level";
+ card.innerHTML=`<h3>${i+1}. ${l.name}</h3><p>${unlocked?"פתוח 🔓":"נעול 🔒"}</p>`;
+ let b=document.createElement("button");
+ b.className="orange";b.textContent=unlocked?"שחקו":"נעול";
+ b.disabled=!unlocked;b.style.opacity=unlocked?1:.4;
+ b.onclick=()=>startLevel(i);
+ card.appendChild(b);$("levelGrid").appendChild(card);
+ });
+}
+function startLevel(i){
+ level=i;coins=0;score=0;
+ let l=levels[i];
+ platforms=l.plats.map(p=>[...p]);
+ items=l.coins.map(c=>({x:c[0],y:c[1],taken:false}));
+ enemies=[{x:350,y:355,vx:1.5,min:320,max:480}];
+ player={x:35,y:300,vx:0,vy:0,w:34,h:43,ground:false};
+ $("home").classList.add("hidden");
+ $("won").classList.add("hidden");
+ $("playing").classList.remove("hidden");
+ $("levelNumber").textContent=i+1;
+ gameOn=true;
+ cancelAnimationFrame(raf);loop();
+}
+function backHome(){
+ gameOn=false;cancelAnimationFrame(raf);
+ $("playing").classList.add("hidden");
+ $("won").classList.add("hidden");
+ $("home").classList.remove("hidden");
+ updateStats();showLevels();
+}
+function nextLevel(){
+ let d=getData();d.unlocked=Math.max(d.unlocked,Math.min(level+2,levels.length));saveData(d);
+ if(level<levels.length-1)startLevel(level+1);else backHome();
+}
+function finish(){
+ gameOn=false;cancelAnimationFrame(raf);
+ let d=getData();
+ d.coins+=coins;d.best=Math.max(d.best,score);
+ d.unlocked=Math.max(d.unlocked,Math.min(level+2,levels.length));
+ saveData(d);
+ $("playing").classList.add("hidden");
+ $("won").classList.remove("hidden");
+ $("winText").textContent=`אספתם ${coins} מטבעות וצברתם ${score} נקודות!`;
+}
+function bind(id,key){
+ let b=$(id);
+ b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true});
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false));
+}
+bind("left","left");bind("right","right");bind("jump","jump");
+window.addEventListener("keydown",e=>{
+ if(["ArrowLeft","ArrowRight","ArrowUp"," "].includes(e.key))e.preventDefault();
+ if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")keys.left=true;
+ if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")keys.right=true;
+ if(e.key==="ArrowUp"||e.key===" ")keys.jump=true;
+});
+window.addEventListener("keyup",e=>{
+ if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a")keys.left=false;
+ if(e.key==="ArrowRight"||e.key.toLowerCase()==="d")keys.right=false;
+ if(e.key==="ArrowUp"||e.key===" ")keys.jump=false;
+});
+function loop(){
+ if(!gameOn)return;
+ let c=$("game").getContext("2d"),l=levels[level];
+ let p=player;
+ p.vx=(keys.right?4:0)-(keys.left?4:0);
+ if(keys.jump&&p.ground){p.vy=-12;p.ground=false}
+ p.vy+=.55;p.x+=p.vx;p.y+=p.vy;
+ p.x=Math.max(0,Math.min(866,p.x));
+ p.ground=false;
+ for(let a of platforms){
+  if(p.x+p.w>a[0]&&p.x<a[0]+a[2]&&p.y+p.h>=a[1]&&p.y+p.h<=a[1]+20&&p.vy>=0){
+   p.y=a[1]-p.h;p.vy=0;p.ground=true;
+  }
+ }
+ for(let e of enemies){
+  e.x+=e.vx;if(e.x>e.max||e.x<e.min)e.vx*=-1;
+  if(p.x<e.x+30&&p.x+p.w>e.x&&p.y<e.y+30&&p.y+p.h>e.y+8){
+   p.x=35;p.y=300;p.vy=0;score=Math.max(0,score-10);
+  }
+ }
+ for(let it of items){
+  if(!it.taken&&Math.abs(p.x+17-it.x)<25&&Math.abs(p.y+20-it.y)<27){
+   it.taken=true;coins++;score+=10;
+  }
+ }
+ $("coins").textContent=coins;$("score").textContent=score;
+ if(p.y>470){p.x=35;p.y=300;p.vy=0}
+ if(p.x>goal-30){finish();return}
+ c.clearRect(0,0,900,430);
+ c.fillStyle=l.color;c.fillRect(0,0,900,430);
+ c.fillStyle="#ffffff";c.globalAlpha=.6;
+ c.beginPath();c.arc(130,70,28,0,7);c.arc(160,70,35,0,7);c.fill();c.globalAlpha=1;
+ c.fillStyle="#333";
+ for(let a of platforms)c.fillRect(a[0],a[1],a[2],a[3]);
+ c.fillStyle="#ffb900";
+ for(let it of items)if(!it.taken){c.beginPath();c.arc(it.x,it.y,9,0,7);c.fill()}
+ for(let e of enemies){
+  c.fillStyle="#a52b25";c.fillRect(e.x,e.y,30,30);
+  c.fillStyle="white";c.fillRect(e.x+6,e.y+7,6,6);c.fillRect(e.x+19,e.y+7,6,6);
+ }
+ c.fillStyle="#ff7900";c.fillRect(p.x,p.y,p.w,p.h);
+ c.fillStyle="#111";c.fillRect(p.x+7,p.y+10,5,5);c.fillRect(p.x+23,p.y+10,5,5);
+ c.fillStyle="#fff";c.fillRect(850,330,6,60);
+ c.fillStyle="#ff7900";c.fillRect(856,330,28,18);
+ raf=requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
